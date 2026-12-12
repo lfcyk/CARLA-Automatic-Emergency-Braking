@@ -4,9 +4,15 @@ A time-to-collision (TTC) based Automatic Emergency Braking (AEB) system for the
 [CARLA](https://carla.org) simulator (0.9.16), tested on three Euro NCAP-inspired
 scenarios with AEB **off vs on**. Obstacles are sensed from simulator ground truth.
 
-In every scenario the car crashes with AEB off and stops short of the obstacle with AEB on
-(see [Results](#results)). The demo video (`results/demo.mp4`, all six runs with a speed/TTC/brake
-overlay) is produced by `analyze.py`.
+![AEB off vs on in CARLA](media/demo.gif)
+
+*AEB off vs on in each scenario: stationary car, hard-braking lead car, pedestrian stepping out.
+[Watch the higher-quality MP4](media/demo.mp4).*
+
+**Result:** without AEB, the car hits the obstacle at almost full speed in all three scenarios
+(49 km/h into a stopped car, 49 km/h into a hard-braking car, 40 km/h into a pedestrian). With
+AEB on, it brakes in stages (warning, partial, full) as time to collision drops and stops
+3.9 to 5.1 m short every time, with no collisions. Full numbers and plots are in [Results](#results).
 
 ## How it works
 
@@ -53,6 +59,8 @@ Outputs in `results/`:
 - `metrics.md` / `metrics.csv`: collision, impact speed, min gap, min TTC, peak decel per run
 - `<scenario>.png`: speed, gap and TTC over time, AEB off vs on
 - `<scenario>_<on|off>.mp4` and `demo.mp4`: chase-cam video with HUD overlay
+
+The trimmed highlight in `media/` (`demo.gif`, `demo.mp4`) was cut from these with ffmpeg.
 
 ## Tests
 
