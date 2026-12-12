@@ -20,7 +20,15 @@ ORDER = ["lead_stopped", "lead_braking", "pedestrian"]
 def metrics(df, meta):
     first_warn = df.loc[df.stage != "NONE", "t"]
     first_brake = df.loc[df.aeb_brake > 0, "t"]
-    dv = df.speed.diff() / df.t.diff()
+    # mean deceleration from the first AEB brake command until the car stops (or hits);
+    # a peak value is dominated by CARLA's wheel lock in the last few km/h
+    braking = df[df.aeb_brake > 0] if meta["aeb"] else df.iloc[0:0]
+    mean_decel = None
+    if len(braking):
+        t0, v0 = braking.t.iloc[0], braking.speed.iloc[0]
+        end = df[(df.t > t0) & ((df.speed < 0.2) | (df.collided == 1))]
+        if len(end):
+            mean_decel = round((v0 - end.speed.iloc[0]) / (end.t.iloc[0] - t0), 1)
     return {
         "scenario": meta["scenario"],
         "aeb": "on" if meta["aeb"] else "off",
@@ -33,7 +41,7 @@ def metrics(df, meta):
         "min_ttc_s": round(df.ttc.min(), 2) if df.ttc.notna().any() else None,
         "first_warning_s": round(first_warn.iloc[0], 2) if len(first_warn) else None,
         "first_brake_s": round(first_brake.iloc[0], 2) if len(first_brake) else None,
-        "peak_decel_ms2": round(max(0.0, -dv.min()), 1) if dv.notna().any() else None,
+        "mean_brake_decel_ms2": mean_decel,
     }
 
 

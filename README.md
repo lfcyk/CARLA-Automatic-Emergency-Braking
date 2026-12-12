@@ -4,7 +4,9 @@ A time-to-collision (TTC) based Automatic Emergency Braking (AEB) system for the
 [CARLA](https://carla.org) simulator (0.9.16), tested on three Euro NCAP-inspired
 scenarios with AEB **off vs on**. Obstacles are sensed from simulator ground truth.
 
-<!-- Add demo.mp4 / GIF and results/*.png here after running -->
+In every scenario the car crashes with AEB off and stops short of the obstacle with AEB on
+(see [Results](#results)). The demo video (`results/demo.mp4`, all six runs with a speed/TTC/brake
+overlay) is produced by `analyze.py`.
 
 ## How it works
 
@@ -63,4 +65,38 @@ The controller is pure Python and is checked with a 1-D braking model (stationar
 
 ## Results
 
-<!-- paste results/metrics.md here -->
+Measured in CARLA 0.9.16, Town04, 20 Hz synchronous mode:
+
+| scenario | aeb | start_speed_kmh | collision | impact_speed_kmh | min_gap_m | final_gap_m | min_ttc_s | first_warning_s | first_brake_s | mean_brake_decel_ms2 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| lead_stopped | off | 50.0 | yes | 49.2 | -0.16 | -0.13 | 0.0 | 1.55 | 2.55 | - |
+| lead_stopped | on | 50.0 | no | - | 5.07 | 5.07 | 0.94 | 1.55 | 2.55 | 7.6 |
+| lead_braking | off | 50.0 | yes | 49.2 | -0.1 | -0.06 | 0.0 | 3.95 | 3.95 | - |
+| lead_braking | on | 50.0 | no | - | 3.9 | 3.9 | 0.76 | 3.95 | 3.95 | 8.0 |
+| pedestrian | off | 40.0 | yes | 39.5 | -1.91 | -1.91 | 0.0 | 3.65 | 4.65 | - |
+| pedestrian | on | 40.0 | no | - | 4.3 | 4.33 | 0.83 | 3.65 | 4.65 | 6.6 |
+
+- **Collision**: all three AEB-off runs hit at close to full speed; all three AEB-on runs stop
+  3.9 to 5.1 m short.
+- `min_gap_m` is bumper to bumper (negative = contact). `first_warning_s` / `first_brake_s` on
+  AEB-off runs show when the AEB *would* have acted; the brake is not applied.
+- `mean_brake_decel_ms2`: average deceleration from the first AEB brake command until the car stops.
+
+### Car-to-car, stationary target (50 km/h)
+![lead_stopped](results/lead_stopped.png)
+
+### Car-to-car, lead brakes hard (50 km/h, 15 m gap)
+![lead_braking](results/lead_braking.png)
+
+### Pedestrian steps out (40 km/h)
+![pedestrian](results/pedestrian.png)
+
+### Notes on the simulation setup
+
+- Cars are launched at test speed with `set_target_velocity`. They are then in neutral, and
+  CARLA's automatic gearbox drops into 1st and engine-brakes about 4 m/s, so the lane
+  follower holds a fixed 4th gear to keep the cruise speed steady.
+- In `lead_braking` the lead's speed is held exactly until it brakes (like a test-track target
+  robot); with its own throttle, gear shifts made it slow abruptly and falsely trigger the AEB.
+- The start pose is picked from all map waypoints (Town04 spawn points have at most ~145 m of
+  straight road ahead).

@@ -5,3 +5,5 @@ results/*.csv
 results/*.json
 !results/.gitkeep
 .venv/
+results/*.log
+!results/metrics.csv

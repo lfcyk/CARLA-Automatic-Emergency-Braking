@@ -54,7 +54,11 @@ class LeadBraking(Scenario):
 
     def tick(self, t, ego):
         if t < self.brake_at:
-            self.lead.apply_control(self.driver.control())
+            # Hold the lead's speed exactly (like a test-track target robot): with its
+            # own throttle, gear shifts make it slow down abruptly before brake_at.
+            ctrl = self.driver.control()
+            self.lead.apply_control(carla.VehicleControl(throttle=0.0, steer=ctrl.steer))
+            set_forward_speed(self.lead, self.lead.get_transform(), self.ego_speed)
         else:
             ctrl = self.driver.control()
             self.lead.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0,

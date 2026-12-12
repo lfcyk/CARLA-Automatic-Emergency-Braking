@@ -61,10 +61,14 @@ class GroundTruthSensor:
 class LaneFollower:
     """Pure-pursuit steering on map waypoints plus a P speed controller."""
 
-    def __init__(self, world, vehicle, target_speed):
+    def __init__(self, world, vehicle, target_speed, gear=4):
         self.map = world.get_map()
         self.vehicle = vehicle
         self.target_speed = target_speed
+        # Cars are launched at test speed with set_target_velocity while in neutral; the
+        # automatic gearbox then drops into 1st and engine-brakes ~4 m/s. A fixed gear
+        # keeps the cruise speed steady (None = automatic).
+        self.gear = gear
 
     def control(self):
         tf = self.vehicle.get_transform()
@@ -78,38 +82,53 @@ class LaneFollower:
         err = self.target_speed - v
         throttle = max(0.0, min(0.75, 0.4 * err + 0.25)) if err > -0.5 else 0.0
         brake = max(0.0, min(0.5, -0.3 * err)) if err < -1.0 else 0.0
-        return carla.VehicleControl(throttle=throttle, steer=steer, brake=brake)
+        ctrl = carla.VehicleControl(throttle=throttle, steer=steer, brake=brake)
+        if self.gear is not None:
+            ctrl.manual_gear_shift, ctrl.gear = True, self.gear
+        return ctrl
+
+
+def _straight_length(wp, limit, max_heading_change, step=5.0):
+    yaw0 = wp.transform.rotation.yaw
+    d, cur = 0.0, wp
+    while d < limit:
+        nxt = cur.next(step)
+        if not nxt:
+            break
+        cur = nxt[0]
+        dyaw = (cur.transform.rotation.yaw - yaw0 + 180) % 360 - 180
+        if abs(dyaw) > max_heading_change or cur.is_junction:
+            break
+        d += step
+    return d
 
 
 def find_straight_spawn(world, length=170.0, max_heading_change=2.0):
-    """Pick a spawn point with a long straight, single-direction road ahead."""
+    """Pick a start pose with a long straight road ahead.
+
+    Map spawn points rarely sit at the start of a long straight (Town04's best gives
+    ~145 m), so scan all driving-lane waypoints and take the one with the longest
+    straight, preferring a lane that has another driving lane on its right (room for
+    the pedestrian to step out from).
+    """
     m = world.get_map()
-    best = None
-    for sp in m.get_spawn_points():
-        wp = m.get_waypoint(sp.location)
-        if wp.is_junction:
+    best, best_key = None, None
+    for wp in m.generate_waypoints(10.0):
+        if wp.is_junction or wp.lane_type != carla.LaneType.Driving:
             continue
-        yaw0 = wp.transform.rotation.yaw
-        ok, d = True, 0.0
-        cur = wp
-        while d < length:
-            nxt = cur.next(5.0)
-            if not nxt:
-                ok = False
-                break
-            cur = nxt[0]
-            d += 5.0
-            dyaw = (cur.transform.rotation.yaw - yaw0 + 180) % 360 - 180
-            if abs(dyaw) > max_heading_change or cur.is_junction:
-                ok = False
-                break
-        if ok:
-            best = wp.transform
-            break
+        d = _straight_length(wp, length + 60.0, max_heading_change)
+        if d < length:
+            continue
+        right = wp.get_right_lane()
+        has_right = right is not None and right.lane_type == carla.LaneType.Driving
+        key = (has_right, d, -abs(wp.lane_id), wp.road_id)
+        if best_key is None or key > best_key:
+            best, best_key = wp, key
     if best is None:
         raise RuntimeError("No straight road found on this map; try --town Town04")
-    best.location.z += 0.5
-    return best
+    tf = best.transform
+    tf.location.z += 0.5
+    return tf
 
 
 def offset_transform(tf, forward=0.0, right=0.0, z=0.0):
