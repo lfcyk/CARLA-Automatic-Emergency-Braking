@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+results/*.mp4
+results/*.csv
+results/*.json
+!results/.gitkeep
+.venv/

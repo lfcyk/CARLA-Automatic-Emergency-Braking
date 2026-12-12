@@ -1,0 +1,6 @@
+carla==0.9.16   # must match the simulator version; Python 3.10-3.12
+numpy
+opencv-python
+pandas
+matplotlib
+pytest
